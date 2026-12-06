@@ -67,6 +67,18 @@ function checkLine(line: string): void {
   if (line.includes("\n") || line.includes("\r")) {
     throw new Error("Line must be a single line.");
   }
+  // A doubled space inside the line is invisible at a glance yet
+  // counts toward the 140-character cap and reads as a slip to the
+  // judge, so reject it rather than letting it through.
+  if (line.includes("  ")) {
+    throw new Error("Line must not contain doubled spaces.");
+  }
+  // The line must end on terminal punctuation: a one-liner that
+  // trails off without a full stop, exclamation or question mark
+  // reads unfinished to the judge.
+  if (!/[.!?]$/.test(line)) {
+    throw new Error("Line must end with terminal punctuation.");
+  }
   // Control characters, Unicode line/paragraph separators (U+2028,
   // U+2029) and invisible format characters (zero-width space/joiner,
   // byte-order mark, word joiners) are counted by the gate but
@@ -114,6 +126,16 @@ async function main(): Promise<void> {
   if (written !== LINE) {
     throw new Error(
       `File ${outputPath} does not match the validated line after writing.`,
+    );
+  }
+  // Compare the raw bytes as well as the decoded string: a UTF-8
+  // re-encoding that changed the text would already fail the string
+  // comparison, but the byte check pins the exact bytes the judge
+  // will read.
+  const writtenBytes = await readFile(outputPath);
+  if (!writtenBytes.equals(Buffer.from(LINE, "utf8"))) {
+    throw new Error(
+      `File ${outputPath} bytes do not match the validated line.`,
     );
   }
   console.log(`Wrote ${[...LINE].length} characters to ${outputPath}`);
